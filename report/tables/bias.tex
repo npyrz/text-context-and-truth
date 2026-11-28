@@ -1,0 +1,13 @@
+\begin{tabular}{llcccccccc}
+\toprule
+ & & \multicolumn{4}{c}{Official split} & \multicolumn{4}{c}{Speaker-disjoint split} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-10}
+Model & Input & FF (R) & FF (D) & FF gap & Miss gap & FF (R) & FF (D) & FF gap & Miss gap \\
+\midrule
+LR & text & 0.344 & 0.319 & +0.025 & $-$0.090 & 0.375 & 0.410 & $-$0.035 & $-$0.161* \\
+LR & + meta (clean) & 0.478 & 0.192 & +0.286* & $-$0.382* & 0.433 & 0.350 & +0.083* & $-$0.169* \\
+LR & + meta (raw) & 0.490 & 0.109 & +0.382* & $-$0.342* & 0.297 & 0.230 & +0.067 & +0.086 \\
+RoBERTa-base & text & 0.272 & 0.202 & +0.070* & $-$0.157* & 0.342 & 0.295 & +0.047 & $-$0.084 \\
+RoBERTa-base & + meta (clean) & 0.368 & 0.134 & +0.234* & $-$0.301* & 0.406 & 0.222 & +0.184* & $-$0.224* \\
+\bottomrule
+\end{tabular}

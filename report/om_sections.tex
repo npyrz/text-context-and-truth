@@ -1,0 +1,88 @@
+% Om's sections for the final report: Dataset, Credit-history leakage, Speaker-disjoint split,
+% Logistic regression baseline, Party bias.
+%
+% Every number comes from report/numbers.tex and report/tables/*.tex, which src/report_numbers.py
+% writes from results/. Do not type numbers in here: change the results, then rerun
+%   cd src && python bias.py && python report_numbers.py
+%
+% To use in the main report (needs booktabs and graphicx, both standard with acmart):
+%   \input{numbers}        % once, in the preamble or before these sections
+%   \input{om_sections}
+% Section levels are \subsection so they can sit under Data / Experiments as Noah prefers.
+
+\subsection{Dataset}
+\label{sec:dataset}
+We used the original LIAR release~\cite{wang2017liar}: \nTrain{} training, \nValid{} validation and \nTest{} test statements (\nTotal{} in total). Statements are short (mean \wordsMean{} words, median \wordsMedian{}). Table~\ref{tab:labels} gives the label distribution. The classes are roughly balanced except \emph{pants-fire}, so we used macro-F1 as the primary metric. Always predicting the most common training label gives a macro-F1 of \majorityFone{}. We also report binary macro-F1, grouping \emph{pants-fire}, \emph{false} and \emph{barely-true} as false-leaning and the other three labels as true-leaning.
+
+Each statement comes with the speaker, party, job, state, context (the venue, such as ``a TV ad''), subject and five credit-history counts. Job was missing for \missJob\% of statements, state for \missState\% and context for \missContext\%. We filled missing values with \emph{unknown} and lowercased all categorical fields. Party has \nPartyValues{} distinct values but is dominated by Republican (\partyRepublican{} statements), Democrat (\partyDemocrat{}) and \emph{none} (\partyNone{}). \dupRows{} rows share a normalized statement with another row, \dupConflict{} duplicated statements carry conflicting labels, and \dupTestInTrain{} test statements appear verbatim in training. This is small, so we kept the official splits. The \nSpeakers{} speakers are heavily skewed: the ten most frequent produced \topTenShare\% of all statements, \nSingleSpeakers{} appear only once, and \testSeenSpeaker\% of test statements come from a speaker who also appears in training.
+
+\begin{table}[t]
+\caption{Label counts in the official LIAR splits, the training share, and the test share in our speaker-disjoint split (Section~\ref{sec:disjoint}).}
+\label{tab:labels}
+\small
+\setlength{\tabcolsep}{4pt}
+\input{tables/labels}
+\end{table}
+
+\subsection{Credit-history leakage}
+\label{sec:leak}
+The credit history counts how many of the speaker's statements PolitiFact rated \emph{barely-true}, \emph{false}, \emph{half-true}, \emph{mostly-true} and \emph{pants-fire} (there is no \emph{true} column). We found that these counts leak the test labels at two levels.
+
+\textbf{Own label.} The counts include the statement being classified. Across the three splits, \ownLabelMin--\ownLabelMax\% of statements with a label other than \emph{true} have a nonzero count in their own label's column, against \otherLabelMin--\otherLabelMax\% for the other columns. Of the \nSingleChecked{} single-statement speakers whose label has a column, \singleExact\% have a history of exactly one count in their own label. \allZeroPct\% of statements have an all-zero history, and \allZeroTrue\% of those are labeled \emph{true}, so an empty history leaks \emph{true} by absence. The usual fix subtracts one from the count matching the statement's own label. We call the result the \emph{corrected} history.
+
+\textbf{Whole-dataset snapshot.} The correction is not enough. For \histEqualsDataset\% of speakers, the counts equal the speaker's labels summed over all of LIAR, test set included, and no count comes from statements outside the dataset (\histFromOutside{} cases). The corrected history of a test statement is therefore the speaker's total minus the statement's own label. A lookup with no learning exploits this: it rebuilds each speaker's total from the training rows, whose labels are known, and reads the test label off the difference. This reaches \lookupName{} macro-F1 on the official test set (Table~\ref{tab:leak}). The shared metadata line has no speaker name, but matching on the history together with party, job and state still reaches \lookupNoName{}, and the history alone \lookupHist{}. Any model that sees the corrected history on the official split can, in principle, recover most test labels.
+
+\textbf{Clean history.} We therefore rebuilt the history from training labels only. A validation or test statement gets its speaker's label counts in the training set, which are all zero for speakers unseen in training. A training statement gets its speaker's counts from the other four of five folds of the training set, so it never counts its own label. The clean history does not change when the validation and test labels are shuffled. On it, every lookup falls to \lookupCleanMin--\lookupCleanMax{} macro-F1, the level of always predicting the most common label. The difference matters for every model we trained. On the official split, the corrected history lifted RoBERTa-base from \rbTextOff{} (text only) to \rbCorrOff{} macro-F1 (mean of three seeds), while the clean history gave \rbCleanOff{}. Unless stated otherwise, all metadata results use the clean history.
+
+\begin{table}[t]
+\caption{Macro-F1 of a lookup with no learning on the official test set. It matches each test statement to training speakers and infers the label from the credit history.}
+\label{tab:leak}
+\small
+\input{tables/leak}
+\end{table}
+
+\subsection{Speaker-disjoint split}
+\label{sec:disjoint}
+To test whether metadata helps for speakers never seen in training, we re-split all \nTotal{} statements so that no speaker appears in more than one part. Speakers were shuffled with a fixed seed and assigned greedily to test, then validation, until each held about 10\% of the statements. The three speakers who each account for more than 2\% of the data (Barack Obama, Donald Trump, Hillary Clinton) stayed in training, so that no single speaker dominates the test set. The split has \nDisjTrain{} / \nDisjValid{} / \nDisjTest{} statements with no speaker overlap. Every label's share of the test set is within \disjLabelGap{} points of the official test set (Table~\ref{tab:labels}).
+
+The test set contains \disjTestSpeakers{} speakers; the largest contributes \disjTestTopSpeaker{} statements. The party mix also shifts: \repShareDisj\% of disjoint test statements are by Republicans, against \repShareOff\% in the official test set, which matters for the bias analysis (Section~\ref{sec:bias}). Since no test speaker appears in training, every test statement's clean history is all zero, and metadata reduces to party, job, state and context. The raw history still leaks on this split, because each speaker's counts include their own test statements.
+
+\subsection{Logistic regression baseline}
+\label{sec:lr}
+\textbf{Setup.} The text features were TF-IDF over word unigrams and bigrams of the statement (minimum document frequency 2, sublinear term frequency, at most 50k features). The metadata features followed the shared metadata line: one-hot party, state, job and context, with values seen fewer than five times in training grouped together, plus the five history counts, transformed with $\log(1+x)$ and standardized. Context was normalized first by removing articles and punctuation. Speaker name and subject were not used. We trained multinomial logistic regression with balanced class weights, chose the inverse regularization strength $C \in \{0.1, 0.25, 0.5, 1, 2, 4\}$ by validation macro-F1, and scored the test set once. We ran five conditions on both splits: text only, and text plus metadata with the raw, corrected or clean history or with no history.
+
+\textbf{Results.} Table~\ref{tab:lr} shows that the apparent value of metadata comes from the leak. The raw history raised macro-F1 on the official split from \lrTextOff{} to \lrRawOff{} (\lrRawGain{} points). With the corrected history the score was \lrCorrOff{}, and with the clean history \lrCleanOff{}, no better than text alone. On the disjoint split, clean metadata gave \lrCleanDisj{} against \lrTextDisj{} for text, while the raw history still reached \lrRawDisj{}. Removing one metadata field at a time from the clean model changed macro-F1 by at most \ablMaxChange{} (Table~\ref{tab:abl}), well within test-set noise, so no single field carries useful signal for this model.
+
+\begin{table*}[t]
+\caption{TF-IDF + logistic regression on the test set. Raw = credit history as released; corrected = own label removed; clean = rebuilt from training labels only (Section~\ref{sec:leak}). Metadata = party, job, state, context and history.}
+\label{tab:lr}
+\input{tables/lr}
+\end{table*}
+
+\begin{table}[t]
+\caption{Logistic regression ablation with the clean history: test macro-F1 with one field removed, and the change from the full model.}
+\label{tab:abl}
+\small
+\input{tables/ablation}
+\end{table}
+
+\subsection{Party bias}
+\label{sec:bias}
+\textbf{Setup.} We asked whether the models make more mistakes on statements by Republicans or by Democrats, and whether metadata widens that gap. We grouped test statements into Republican, Democrat and other (all remaining party values, mostly \emph{none}). Using the binary grouping, the \emph{false-flag rate} is the share of true-leaning statements predicted false-leaning, and the \emph{miss rate} is the share of false-leaning statements predicted true-leaning. We compared text-only and text+metadata (clean history) runs of logistic regression and RoBERTa-base on both splits, averaging RoBERTa-base over its three seeds. RoBERTa-base's metadata line also included the speaker name and subject. For the Republican minus Democrat gap we computed 95\% intervals by resampling statements within each party 2,000 times. \todo{RoBERTa-large: rerun bias.py once its clean runs are in.}
+
+\textbf{Results.} The parties have different base rates: \falseShareRepOff\% of Republican test statements are false-leaning, against \falseShareDemOff\% of Democratic ones (\falseShareRepDisj\% and \falseShareDemDisj\% on the disjoint split). Text-only models show at most a small gap in false-flag rate on the official split: \ffGaplrTextOff{} for logistic regression, with an interval that includes zero, and \ffGaprbTextOff{} for RoBERTa-base (Table~\ref{tab:bias}, Figure~\ref{fig:bias}). Clean metadata widens it sharply. Logistic regression then flagged \ffReplrMetaOff{} of true-leaning Republican statements as false-leaning, against \ffDemlrMetaOff{} for Democrats (gap \ffGaplrMetaOff{}, 95\% CI \ffGapCIlrMetaOff{}). RoBERTa-base showed the same pattern (gap \ffGaprbMetaOff{}, CI \ffGapCIrbMetaOff{}). The miss rate moved the other way: false-leaning Democratic statements were missed more often (\missDemlrMetaOff{} against \missReplrMetaOff{} for logistic regression).
+
+Since clean metadata did not raise macro-F1 for either model, it did not make them more accurate. Instead it moved their errors along party lines, in effect trading part of the text signal for a party prior. The gap persisted on the disjoint split, where no test speaker was seen in training: \ffGaprbMetaDisj{} (CI \ffGapCIrbMetaDisj{}) for RoBERTa-base and a smaller \ffGaplrMetaDisj{} (CI \ffGapCIlrMetaDisj{}) for logistic regression. It therefore comes from group-level cues such as party, not from memorizing individual speakers. The leaky raw history gave logistic regression an even larger official-split gap (\ffGaplrRawOff{}). One caveat is that the disjoint test set is \repShareDisj\% Republican, and a single speaker contributes \disjTestTopSpeaker{} of its statements.
+
+\begin{table*}[t]
+\caption{False-flag rate (true-leaning statements predicted false-leaning) for Republican (R) and Democratic (D) statements, and the R$-$D gap in false-flag and miss rate. * = 95\% bootstrap interval excludes zero. RoBERTa-base is the mean of three seeds. Test statements, official: R \nRepOff, D \nDemOff; disjoint: R \nRepDisj, D \nDemDisj.}
+\label{tab:bias}
+\input{tables/bias}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/bias.pdf}
+\caption{False-flag rate by party. Solid bars: text only; hatched bars: text + metadata with the clean history.}
+\label{fig:bias}
+\end{figure*}

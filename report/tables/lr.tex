@@ -1,0 +1,13 @@
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{3}{c}{Official split} & \multicolumn{3}{c}{Speaker-disjoint split} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Condition & Macro-F1 & Accuracy & Binary F1 & Macro-F1 & Accuracy & Binary F1 \\
+\midrule
+Text only & 0.253 & 0.253 & 0.612 & 0.231 & 0.236 & 0.581 \\
+Text + meta, raw history & 0.438 & 0.443 & 0.712 & 0.411 & 0.432 & 0.706 \\
+Text + meta, corrected & 0.252 & 0.249 & 0.618 & 0.219 & 0.222 & 0.587 \\
+Text + meta, clean & 0.252 & 0.251 & 0.622 & 0.224 & 0.233 & 0.590 \\
+Text + meta, no history & 0.254 & 0.253 & 0.616 & 0.235 & 0.239 & 0.594 \\
+\bottomrule
+\end{tabular}
