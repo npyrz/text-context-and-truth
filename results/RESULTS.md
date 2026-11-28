@@ -82,6 +82,8 @@ Test macro-F1 for each seed, then mean ± sample SD. Same-seed reruns on the sam
 | roberta-base | text | disjoint | 0.279 | 0.295 | 0.269 | 0.281 ± 0.013 |
 | roberta-base | text + meta (corrected, leaky) | official | 0.381 | 0.371 | 0.355 | 0.369 ± 0.013 |
 | roberta-base | text + meta (corrected, leaky) | disjoint | 0.297 | 0.235 | 0.263 | 0.265 ± 0.031 |
+| roberta-base | text + meta (clean history) | official | 0.297 | 0.290 | 0.286 | 0.291 ± 0.006 |
+| roberta-base | text + meta (clean history) | disjoint | 0.275 | 0.263 | 0.257 | 0.265 ± 0.009 |
 | bert-large-uncased | text | official | 0.283 | not run | not run | 0.283 |
 | bert-large-uncased | text + meta (corrected, leaky) | official | 0.286 | not run | not run | 0.286 |
 | roberta-large | text | official | 0.054 **diverged** | not run | not run | n/a |
