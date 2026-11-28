@@ -5,6 +5,7 @@ Skips any run whose result JSON already exists, so it is safe to stop and restar
   python run_grid.py --models roberta-base         # laptop
   python run_grid.py --models roberta-large        # Kaggle T4
   python run_grid.py --phases 2 --seeds 413        # just some phases / seeds
+  python run_grid.py --models roberta-large --meta none   # text-only runs only
 
 Phases:
   1. LR pick: text only, official split, seed 412 (base: 1e-5/2e-5/3e-5, large: 1e-5)
@@ -123,12 +124,16 @@ def main():
     ap.add_argument("--models", nargs="*", default=DEFAULT_MODELS, choices=BASE + LARGE)
     ap.add_argument("--seeds", nargs="*", type=int, default=[412, 413, 414],
                     help="seeds for the main grid and clean-credit runs (phases 2 and 6)")
+    ap.add_argument("--meta", choices=["none", "all"], default=None,
+                    help="only text-only (none) or only text+meta (all) runs; default both")
     ap.add_argument("--dry-run", action="store_true", help="list runs that are left, train nothing")
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True); LOG.parent.mkdir(parents=True, exist_ok=True)
 
     todo, done = [], 0
     for kw in plan(a.phases, a.models, a.seeds):
+        if a.meta and kw.get("meta", "none") != a.meta:
+            continue
         # Phase-1 runs carry their own lr; everything else uses the validation-picked lr.
         # (Computed lazily so phase-2 runs see the LR results from phase 1 of this session.)
         lr = kw.pop("lr", None)
@@ -139,7 +144,7 @@ def main():
         for lr, kw in todo:
             name = run_name(lr=lr if lr is not None else best_lr(kw["model"]), **kw)
             if (OUT / f"{name}.json").exists(): done += 1
-            else: left.append(name)
+            elif name not in left: left.append(name)  # phases 1 and 2 share the s412 text run
         print(f"{done} done, {len(left)} left:")
         for n in left: print("  " + n)
         return
