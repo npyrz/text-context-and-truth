@@ -13,6 +13,8 @@ Phases:
   3. Leak demo: text+meta with raw credit counts, both splits, seed 412
   4. Ablation: roberta-base, text+meta, official, drop one field at a time, seed 412
   5. Binary task, text only, official, seed 412 (optional, not in the default)
+  6. Clean credit: text+meta with history rebuilt from training labels only (leak-free,
+     data.add_clean_history), both splits x seeds. The main metadata condition from Nov 28.
 Results: results/transformers/*.json. Log: logs/train.log
 """
 import argparse, glob, json, subprocess, sys, time
@@ -39,13 +41,16 @@ def log(msg):
         f.write(line + "\n")
 
 
-def run_name(model, meta="none", drop="", raw=False, split="official", task="6way", lr=2e-5, seed=SEED):
+def run_name(model, meta="none", drop="", raw=False, split="official", task="6way", lr=2e-5, seed=SEED,
+             clean=False):
+    # Must match the name finetune_transformer.py writes.
     return (f"{model.split('/')[-1]}_{meta}{'-' + drop if drop else ''}"
-            f"{'_rawcredit' if raw else ''}_{split}_{task}_lr{lr:g}_s{seed}")
+            f"{'_rawcredit' if raw else ''}{'_cleancredit' if clean else ''}"
+            f"_{split}_{task}_lr{lr:g}_s{seed}")
 
 
-def run(model, lr, meta="none", drop="", raw=False, split="official", task="6way", seed=SEED):
-    name = run_name(model, meta, drop, raw, split, task, lr, seed)
+def run(model, lr, meta="none", drop="", raw=False, split="official", task="6way", seed=SEED, clean=False):
+    name = run_name(model, meta, drop, raw, split, task, lr, seed, clean)
     # Effective batch: 32 for base, 16 for large. Split it up on small GPUs.
     if model in LARGE:
         bs, acc = (16, 1) if VRAM_GB >= 14 else (8, 2) if VRAM_GB >= 7 else (4, 4)
@@ -56,6 +61,7 @@ def run(model, lr, meta="none", drop="", raw=False, split="official", task="6way
            "--task", task, "--seed", str(seed), "--out-dir", str(OUT)]
     if drop: cmd += ["--drop", drop]
     if raw: cmd += ["--raw-credit"]
+    if clean: cmd += ["--clean-credit"]
     log(f"RUN {name} (bs {bs} x accum {acc})")
     t = time.time()
     with open(ROOT / "logs" / f"{name}.log", "w", encoding="utf-8") as f:
@@ -103,15 +109,20 @@ def plan(phases, models, seeds):
     if 5 in phases:
         for m in models:
             runs.append(dict(model=m, task="binary"))
+    if 6 in phases:
+        for s in seeds:
+            for m in models:
+                for split in ["official", "disjoint"]:
+                    runs.append(dict(model=m, meta="all", clean=True, split=split, seed=s))
     return runs
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--phases", nargs="*", type=int, default=[1, 2, 3, 4])
+    ap.add_argument("--phases", nargs="*", type=int, default=[1, 2, 3, 4, 6])
     ap.add_argument("--models", nargs="*", default=DEFAULT_MODELS, choices=BASE + LARGE)
     ap.add_argument("--seeds", nargs="*", type=int, default=[412, 413, 414],
-                    help="seeds for the main grid (phase 2)")
+                    help="seeds for the main grid and clean-credit runs (phases 2 and 6)")
     ap.add_argument("--dry-run", action="store_true", help="list runs that are left, train nothing")
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True); LOG.parent.mkdir(parents=True, exist_ok=True)
