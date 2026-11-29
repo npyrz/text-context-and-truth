@@ -45,6 +45,7 @@ Validation macro-F1 picks the learning rate. Test macro-F1 (accuracy) shown next
 | roberta-base | 2e-05 | 0.280 | 0.284 (0.292) | yes |
 | roberta-base | 3e-05 | 0.279 | 0.283 (0.279) |  |
 | bert-large-uncased | 1e-05 | 0.274 | 0.283 (0.281) | yes |
+| roberta-large | 1e-05 | 0.293 | 0.277 (0.273) | yes |
 
 ## 3. Transformers: text vs. metadata (official split)
 
@@ -58,7 +59,7 @@ Each model at its picked learning rate. Binary = half-true and above vs. the res
 | bert-base-uncased | 0.286 (0.288) | 0.281 (0.288) | 0.480 (0.475) | 0.634 (0.650) |
 | roberta-base | 0.284 (0.292) | 0.381 (0.383) | 0.471 (0.465) | 0.640 (0.652) |
 | bert-large-uncased | 0.283 (0.281) | 0.286 (0.287) | 0.463 (0.458) | 0.632 (0.640) |
-| roberta-large | not run | 0.503 (0.507) | 0.481 (0.473) | 0.609 (0.641) |
+| roberta-large | 0.277 (0.273) | 0.503 (0.507) | 0.481 (0.473) | 0.609 (0.641) |
 
 ## 4. Speaker-disjoint split (6-way)
 
@@ -85,7 +86,11 @@ Test macro-F1 for each seed, then mean ± sample SD. Same-seed reruns on the sam
 | roberta-base | text + meta (clean history) | disjoint | 0.275 | 0.263 | 0.257 | 0.265 ± 0.009 |
 | bert-large-uncased | text | official | 0.283 | not run | not run | 0.283 |
 | bert-large-uncased | text + meta (corrected, leaky) | official | 0.286 | not run | not run | 0.286 |
+| roberta-large | text | official | 0.277 | 0.278 | 0.290 | 0.282 ± 0.008 |
+| roberta-large | text | disjoint | 0.287 | 0.279 | 0.294 | 0.287 ± 0.007 |
 | roberta-large | text + meta (corrected, leaky) | official | 0.503 | not run | not run | 0.503 |
+| roberta-large | text + meta (clean history) | official | 0.288 | 0.290 | 0.308 | 0.295 ± 0.011 |
+| roberta-large | text + meta (clean history) | disjoint | 0.275 | 0.275 | 0.261 | 0.270 ± 0.008 |
 
 > Corrected credit still leaks the label for seen speakers on the official split (section 6), so its gain there is an upper bound. The clean history (training labels only) is the honest metadata condition.
 
