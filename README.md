@@ -16,7 +16,7 @@ Full result tables: [`results/RESULTS.md`](results/RESULTS.md) (generated from t
 | 3.4 Metadata in transformers | Done for all four models (raw and corrected credit), RoBERTa-base field ablation and disjoint split (3 seeds for RoBERTa-base). Corrected-credit numbers on the official split are leaky (see findings) |
 | 3.5 Intermediate report | Written for Nov 1 (Section 4 text in `report/`) |
 | 3.6 LLM zero/few-shot | Script ready (`src/llm_prompting.py`), not run |
-| 3.7 Bias and generalization | Speaker-disjoint split saved in `data/splits/`, run for LR and RoBERTa-base. LR per-party errors done |
+| 3.7 Bias and generalization | Speaker-disjoint split saved in `data/splits/`. Party bias (`bias.py`, Nov 28) done for LR and RoBERTa-base on both splits: `results/bias.csv`, `report/figures/bias.pdf`. RoBERTa-large is added on rerun once its clean runs exist |
 | 3.8 Seeds, CIs, figures | RoBERTa-base main grid has seeds 412-414. Other models are seed 412 only. No CIs or figures yet |
 
 ## Key findings so far
@@ -29,7 +29,8 @@ All test macro-F1, 6-way, seed 412 unless a mean over seeds is given. With 1,283
 3. **With leak-free history, metadata adds nothing to LR.** Final LR runs (`results/runs.csv`): text 0.253, text + metadata with clean history 0.252 on the official split; 0.231 vs 0.224 on the disjoint split. Raw history gives 0.438 / 0.411, all leak. Every single-field ablation stays within 0.013, which is noise.
 4. **Transformers beat TF-IDF on text alone, but model size doesn't help.** Text-only: LR 0.254, BERT-base 0.286, RoBERTa-base 0.284, BERT-large 0.283. Binary: 0.631 to 0.640 for every model.
 5. **For unseen speakers, honest metadata adds nothing.** On the speaker-disjoint split, corrected metadata gives LR 0.225 vs 0.227 for text, and RoBERTa-base 0.265 ± 0.031 vs 0.281 ± 0.013 for text (mean ± SD over 3 seeds). On the official split the same RoBERTa-base comparison is 0.369 ± 0.013 vs 0.287 ± 0.004, and that gap is the leak. Raw credit still "helps" on the disjoint split (LR 0.406, RoBERTa-base 0.431) only because it contains the label.
-6. **Leave-one-field-out results for RoBERTa-base are unstable.** Rerunning seed 412 with a different batch setup moved the full model from 0.315 to 0.381 and single ablations by up to 0.09. They aren't usable on the official split while history leaks. Only dropping credit brings it back to text level (0.295).
+6. **Clean metadata doesn't raise accuracy, but it shifts errors by party.** Text-only models flag true-leaning statements as false-leaning at similar rates for both parties (Republican minus Democrat gap, official split: LR +0.025, RoBERTa-base +0.070). With clean metadata the gap grows to +0.286 (LR) and +0.234 (RoBERTa-base), and false Democratic statements are missed more often. It stays on the disjoint split for RoBERTa-base (+0.184), so it comes from party-level cues, not speaker memorization. Base rates differ: 45.9% of Republican test statements are false-leaning vs 32.7% of Democratic ones. Numbers in `results/bias.csv` and `results/bias_gap.csv` (95% bootstrap intervals).
+7. **Leave-one-field-out results for RoBERTa-base are unstable.** Rerunning seed 412 with a different batch setup moved the full model from 0.315 to 0.381 and single ablations by up to 0.09. They aren't usable on the official split while history leaks. Only dropping credit brings it back to text level (0.295).
 
 ## What needs deciding next
 - Rerun metadata runs with the clean history (`--clean-credit`). The corrected-history runs so far stay in the report only as the leaky reference. The speaker-disjoint split stays the test for unseen speakers (they have no history there).
@@ -51,6 +52,8 @@ All test macro-F1, 6-way, seed 412 unless a mean over seeds is given. With 1,283
 - `src/run_grid.py` the full transformer grid, skips finished runs. Base models first, then large
 - `src/leak_check.py` residual credit-history leak test -> `results/leak_check.json`
 - `src/summarize_results.py` builds `results/RESULTS.md` from all result JSONs
+- `src/bias.py` per-party false-flag rate, miss rate and macro-F1 -> `results/bias.csv`, `results/bias_gap.csv`, `report/figures/bias.{pdf,png}`
+- `src/report_numbers.py` writes every number in `report/om_sections.tex` to `report/numbers.tex` and `report/tables/` from `results/`, plus `report/om_sections.md`, a readable copy of the same sections
 - `src/llm_prompting.py` zero/few-shot LLM eval through any OpenAI-compatible API
 - `notebooks/run_transformers_colab.ipynb` the grid on a free Colab T4
 - `tools/train_gpu.bat` Windows setup (CUDA PyTorch in `.venv`) plus the grid on a local NVIDIA GPU. `tools/check_gpu.bat` prints GPU/driver info
@@ -70,6 +73,8 @@ python baseline_lr.py
 python run_grid.py                  # GPU; or one run: python finetune_transformer.py --model roberta-base --meta all
 python leak_check.py
 python summarize_results.py
+python bias.py                      # after new prediction files land
+python report_numbers.py            # then recompile report/om_sections.tex
 LLM_BASE_URL=... LLM_API_KEY=... python llm_prompting.py --model <name> --shots 0 --meta none
 ```
 
