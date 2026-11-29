@@ -13,7 +13,7 @@ The [primary model comparison](results/model_comparison.csv) and [paired bootstr
 | 3.1 Data prep and analysis | Done. Shared loader, metadata line, scoring code and speaker-disjoint split files are in (Nov 25) |
 | 3.2 TF-IDF + LR baseline | Done. Final runs (`baseline_lr.py`, Nov 27): 8 runs + 10 ablations on both splits in `results/runs.csv`, ablation table in `results/ablation_lr.csv` |
 | 3.3 Transformers, text only | Done: BERT/RoBERTa base and large, LR grid for base models. RoBERTa-large 6-way rerun (Nov 28) on both splits, seeds 412-414 |
-| 3.4 Metadata in transformers | Done for all four models (raw and corrected credit), RoBERTa-base field ablation and disjoint split (3 seeds for RoBERTa-base). Corrected-credit numbers on the official split are leaky (see findings) |
+| 3.4 Metadata in transformers | Done for all four models (raw and corrected credit), RoBERTa-base field ablation and disjoint split. Clean-history runs (the final metadata condition) for RoBERTa-base and RoBERTa-large on both splits, seeds 412-414. Corrected-credit numbers on the official split are leaky (see findings) |
 | 3.5 Intermediate report | Written for Nov 1 (Section 4 text in `report/`) |
 | 3.6 LLM zero/few-shot | All eight settings complete for each of Qwen3 1.7B and Granite 4.0 Micro |
 | 3.7 Bias and generalization | Speaker-disjoint split saved in `data/splits/`. Party bias (`bias.py`, Nov 28) done for LR, RoBERTa-base and RoBERTa-large on both splits: `results/bias.csv`, `report/figures/bias.pdf` |
@@ -75,11 +75,12 @@ Recompute these scores with `python src/score_chat_subset.py` from the repositor
 - `src/report_numbers.py` writes every number in `report/om_sections.tex` to `report/numbers.tex` and `report/tables/` from `results/`, plus `report/om_sections.md`, a readable copy of the same sections
 - `src/llm_prompting.py` zero/few-shot LLM eval through any OpenAI-compatible API
 - `notebooks/run_transformers_colab.ipynb` the grid on a free Colab T4
+- `notebooks/run_large_kaggle.ipynb` RoBERTa-large text-only reruns on a Kaggle T4 (one GPU, retries at lr 5e-6 if a run collapses)
 - `tools/train_gpu.bat` Windows setup (CUDA PyTorch in `.venv`) plus the grid on a local NVIDIA GPU. `tools/check_gpu.bat` prints GPU/driver info
 - `results/transformer_grid_log.txt` timing and status of every grid run
 - `docs/project_proposal.pdf` the proposal
 
-Run names read `<model>_<meta>[-<dropped field>][_rawcredit]_<split>_<task>_lr<lr>_s<seed>`.
+Run names read `<model>_<meta>[-<dropped field>][_rawcredit|_cleancredit]_<split>_<task>_lr<lr>_s<seed>`.
 
 ## Run
 ```
@@ -104,10 +105,10 @@ For an additional LLM, use the same grid and the saved examples in `results/llm_
 
 Local runs used Ollama `qwen3:1.7b` (8f68893c685c) and `granite4:micro` (89962fcc7523, Q4_K_M). Both used one statement per request at temperature 0 with a 16-token output limit.
 
-Transformer setup: 4 epochs, effective batch 32 (large: 16), max length 160, 10% warmup, weight decay 0.01, best epoch by validation macro-F1, seed 412. Base models use fp16, large models bf16. Base model LR picked from {1e-5, 2e-5, 3e-5} on validation; large models use 1e-5. The grid ran on an RTX 4060 laptop GPU (8 GB) on Nov 1-2, 2026, about 4 min per base run and 15 min per large run. RoBERTa-base seeds 413/414 and the seed-412 reruns of its metadata, ablation and disjoint runs (Nov 25) used micro-batch 16 with 2 accumulation steps, so the same effective batch of 32. The old seed-412 files are kept in `results/transformers/om_setup/`.
+Transformer setup: 4 epochs, effective batch 32 (large: 16), max length 160, 10% warmup, weight decay 0.01, best epoch by validation macro-F1. Seed 412 for the LR grid, leak demo and ablations; seeds 412-414 for the main RoBERTa text and clean-history comparisons. Base models use fp16, large models bf16 (only on GPUs with native bf16). Base model LR picked from {1e-5, 2e-5, 3e-5} on validation; large models use 1e-5. The grid ran on an RTX 4060 laptop GPU (8 GB) on Nov 1-2, 2026, about 4 min per base run and 15 min per large run. RoBERTa-base seeds 413/414 and the seed-412 reruns of its metadata, ablation and disjoint runs (Nov 25) used micro-batch 16 with 2 accumulation steps, so the same effective batch of 32; so did the RoBERTa-base clean-history runs (Nov 28). The RoBERTa-large text-only and clean-history runs (Nov 28, seeds 412-414) used micro-batch 8 with 2 accumulation steps (effective 16) in bf16. The old seed-412 files, including the collapsed fp16 RoBERTa-large text-only run, are kept in `results/transformers/om_setup/`.
 
 Metadata is serialized as text before the statement. The shared line (`src/metadata.py`, `--meta-format v2`), used from now on:
 `party: democrat | job: state delegate | state: virginia | context: a floor speech. | history: barely-true 0, false 0, half-true 0, mostly-true 1, pants-fire 0 || statement: <statement>`
 
-All transformer runs so far used the older line (`--meta-format v1`, still the default so reruns match):
+All transformer runs, including the clean-history runs, used the older line (`--meta-format v1`, still the default so reruns match):
 `speaker: scott surovell | party: democrat | job: State delegate | state: Virginia | context: a floor speech. | subject: energy, history, job-accomplishments | history: pants-fire 0, false 0, barely-true 0, half-true 0, mostly-true 1 || <statement>`
