@@ -57,6 +57,7 @@ These findings use six-class test macro-F1 and seed 412 unless a mean over seeds
 - `src/baseline_lr.py` final LR runs (text, + meta with raw / corrected / clean history, ablations) -> `results/runs.csv`, `results/predictions/`, `results/ablation_lr.csv` (about 2 min on CPU)
 - `src/baseline_lr_v1.py` the intermediate-report LR grid -> `results/lr_results.json`
 - `src/finetune_transformer.py` one BERT/RoBERTa run -> `results/transformers/<run>.json` (val history and test predictions included)
+- `src/export_transformers.py` adds every transformer run (chosen LR, 6-way) to `results/runs.csv` and `results/predictions/` through `evaluate.py`, so tables can be built from `runs.csv` alone
 - `src/run_grid.py` the full transformer grid, skips finished runs. Base models first, then large
 - `src/leak_check.py` residual credit-history leak test -> `results/leak_check.json`
 - `src/summarize_results.py` builds `results/RESULTS.md` from all result JSONs
@@ -79,6 +80,7 @@ python analyze_data.py
 python make_splits.py
 python baseline_lr.py
 python run_grid.py                  # GPU; or one run: python finetune_transformer.py --model roberta-base --meta all
+python export_transformers.py        # after new transformer runs
 python leak_check.py
 python summarize_results.py
 python bias.py                      # after new prediction files land
