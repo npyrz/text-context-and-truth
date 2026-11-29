@@ -32,6 +32,7 @@ LEARNING_RATES = {"roberta-base": 2e-5, "roberta-large": 1e-5}
 MODEL_NAMES = {
     "lr": "TF-IDF + LR", "roberta-base": "RoBERTa-base",
     "roberta-large": "RoBERTa-large", "llm-qwen3-1.7b": "Qwen3 1.7B",
+    "llm-granite4-micro": "Granite 4.0 Micro",
 }
 INPUT_NAMES = {"text": "Text", "text+meta": "Text + metadata"}
 SPLIT_NAMES = {"official": "Official", "disjoint": "Speaker-disjoint"}
@@ -102,8 +103,13 @@ def write_tex(path, columns, rows, alignment):
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def model_label(model):
+    return MODEL_NAMES.get(model, model.removeprefix("llm-"))
+
+
 def comparison_tables(runs):
-    full = runs[(runs.dropped == "none") & runs.model.isin(MODEL_NAMES)]
+    models = runs.model.isin(MODEL_NAMES) | runs.model.str.startswith("llm-")
+    full = runs[(runs.dropped == "none") & models]
     full = full[((full.input == "text") & (full.history == "none"))
                 | ((full.input == "text+meta") & (full.history == "clean"))]
     rows = []
@@ -119,8 +125,8 @@ def comparison_tables(runs):
 
     result = pd.DataFrame(rows)
     model_order = {model: index for index, model in enumerate(MODEL_NAMES)}
-    result = result.assign(order=result.model.map(model_order)).sort_values(
-        ["split", "order", "shots", "input"], ascending=[False, True, True, True],
+    result = result.assign(order=result.model.map(model_order).fillna(len(model_order))).sort_values(
+        ["split", "order", "model", "shots", "input"], ascending=[False, True, True, True, True],
     ).drop(columns="order")
     result.to_csv(RESULTS / "model_comparison.csv", index=False, float_format="%.6f")
 
@@ -129,7 +135,7 @@ def comparison_tables(runs):
         lines = []
         for row in group.to_dict("records"):
             shots = str(row["shots"]) if row["model"].startswith("llm-") else "--"
-            line = [MODEL_NAMES[row["model"]], INPUT_NAMES[row["input"]], shots]
+            line = [model_label(row["model"]), INPUT_NAMES[row["input"]], shots]
             for metric in METRICS:
                 mean, sd = row[f"{metric}_mean"], row[f"{metric}_sd"]
                 value = f"{mean:.3f}" if pd.isna(sd) else f"{mean:.3f} \\pm {sd:.3f}"
@@ -220,7 +226,7 @@ def prediction_figures(selected, official):
         for (i, j), value in np.ndenumerate(percent):
             ax.text(j, i, f"{value:.0f}", ha="center", va="center", fontsize=7,
                     color="white" if value >= 56 else "#152331")
-        desc = f"{MODEL_NAMES[row.model]} | {INPUT_NAMES[row.input]}"
+        desc = f"{model_label(row.model)} | {INPUT_NAMES[row.input]}"
         descriptions.append(desc)
         ax.set_title(f"{desc}\nSeed {row.seed}", fontsize=9)
         ax.set_xticks(range(len(labels)), labels, rotation=37, ha="right")

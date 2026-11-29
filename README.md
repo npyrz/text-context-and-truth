@@ -15,7 +15,7 @@ The [primary model comparison](results/model_comparison.csv) and [paired bootstr
 | 3.3 Transformers, text only | Done: BERT/RoBERTa base and large, LR grid for base models. RoBERTa-large 6-way rerun (Nov 28) on both splits, seeds 412-414 |
 | 3.4 Metadata in transformers | Done for all four models (raw and corrected credit), RoBERTa-base field ablation and disjoint split (3 seeds for RoBERTa-base). Corrected-credit numbers on the official split are leaky (see findings) |
 | 3.5 Intermediate report | Written for Nov 1 (Section 4 text in `report/`) |
-| 3.6 LLM zero/few-shot | All eight Qwen3 1.7B settings complete, with shared scores and per-statement predictions |
+| 3.6 LLM zero/few-shot | All eight settings complete for each of Qwen3 1.7B and Granite 4.0 Micro |
 | 3.7 Bias and generalization | Speaker-disjoint split saved in `data/splits/`. Party bias (`bias.py`, Nov 28) done for LR, RoBERTa-base and RoBERTa-large on both splits: `results/bias.csv`, `report/figures/bias.pdf` |
 | 3.8 Seeds, CIs, figures | Matched RoBERTa seeds 412–414, paired bootstrap on both splits, final comparison tables, and diagnostic figures are ready |
 
@@ -43,7 +43,7 @@ These findings use six-class test macro-F1 and seed 412 unless a mean over seeds
 
 - Om Patel built the data pipeline, leakage fix, logistic regression baseline, and party-bias analysis. He ran the successful RoBERTa-large reruns and supplied the dataset and bias write-up.
 - Yusif Shawish trained the RoBERTa-base models, produced the clean-metadata runs, and set up the RoBERTa-large reruns.
-- Noah Pyrzanowski ran the Qwen3 prompting experiments and prepared the combined tables, paired bootstrap, and diagnostic figures.
+- Noah Pyrzanowski ran the Qwen3 and Granite prompting experiments and prepared the combined tables, paired bootstrap, and diagnostic figures.
 
 ## Layout
 - `data/raw/` LIAR TSVs go here (not committed, see `data/README.md` for source and MD5s)
@@ -87,6 +87,10 @@ LLM_BASE_URL=... LLM_API_KEY=... python llm_prompting.py --model <name> --grid -
 LLM_BASE_URL=... LLM_API_KEY=... python llm_prompting.py --model <name> --grid
 python prepare_results.py
 ```
+
+For an additional LLM, use the same grid and the saved examples in `results/llm_fewshot_ids.json`. Start with `--grid --smoke` on the validation sets, then use `--grid` for the 10,264 test prompts. Set `LLM_BASE_URL` to the endpoint and `LLM_API_KEY` to its API key. For local Ollama, use the local server's `/v1` URL and the placeholder key `ollama`. For hosted runs, use `https://api.anthropic.com/v1/` for Claude or `https://api.openai.com/v1` for OpenAI and pass an exact model ID that supports chat completions and temperature 0. Save the provider model ID with the results. `python prepare_results.py` incorporates additional LLM runs into the shared tables.
+
+Local runs used Ollama `qwen3:1.7b` (8f68893c685c) and `granite4:micro` (89962fcc7523, Q4_K_M). Both used one statement per request at temperature 0 with a 16-token output limit.
 
 Transformer setup: 4 epochs, effective batch 32 (large: 16), max length 160, 10% warmup, weight decay 0.01, best epoch by validation macro-F1, seed 412. Base models use fp16, large models bf16. Base model LR picked from {1e-5, 2e-5, 3e-5} on validation; large models use 1e-5. The grid ran on an RTX 4060 laptop GPU (8 GB) on Nov 1-2, 2026, about 4 min per base run and 15 min per large run. RoBERTa-base seeds 413/414 and the seed-412 reruns of its metadata, ablation and disjoint runs (Nov 25) used micro-batch 16 with 2 accumulation steps, so the same effective batch of 32. The old seed-412 files are kept in `results/transformers/om_setup/`.
 
