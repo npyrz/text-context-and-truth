@@ -39,11 +39,21 @@ These findings use six-class test macro-F1 and seed 412 unless a mean over seeds
 - `report/tables/paired_bootstrap.tex` reports differences in six-class macro-F1 and 95% confidence intervals. For metadata gain minus scale gain, the estimate is +0.009 on the official split (95% CI −0.012 to +0.031) and −0.022 on the speaker-disjoint split (95% CI −0.041 to −0.002).
 - `report/figures/` contains the confusion matrices, per-label precision and recall, clean LR ablation, and party-bias figures. The first two figures use the highest-scoring official text and clean-metadata conditions by mean macro-F1 and show the seed closest to each mean. The clean field ablation covers logistic regression. Earlier RoBERTa field ablations used the older credit-history correction.
 
+## Exploratory web chat comparison
+
+Claude Sonnet 5.5 and GPT-6.2 Sol were run at Medium effort through their chat interfaces. Each model saw six training examples per split and classified the same 60 test claims with each input setting (text only or clean metadata). Each test sample contains 10 claims per label and was selected with seed 412. The chat runs used a single batch of 60 claims and the interfaces controlled sampling settings. The matched Qwen3 and Granite references use their saved one-claim-per-request predictions on those same items.
+
+- [Compare six-shot scores and metadata changes](results/chat_subset/comparison.csv).
+- [Review individual run scores](results/chat_subset/runs.csv) and [statement-level chat predictions](results/chat_subset/predictions/).
+- [Find the test IDs and labels](results/chat_subset/items.csv) and the [chat prompt](results/chat_subset/prompt.txt). The six fixed demonstrations for each split are listed in [the training example IDs](results/llm_fewshot_ids.json).
+
+Recompute these scores with `python src/score_chat_subset.py` from the repository root.
+
 ## Contributions
 
 - Om Patel built the data pipeline, leakage fix, logistic regression baseline, and party-bias analysis. He ran the successful RoBERTa-large reruns and supplied the dataset and bias write-up.
 - Yusif Shawish trained the RoBERTa-base models, produced the clean-metadata runs, and set up the RoBERTa-large reruns.
-- Noah Pyrzanowski ran the Qwen3 and Granite prompting experiments and prepared the combined tables, paired bootstrap, and diagnostic figures.
+- Noah Pyrzanowski ran the Qwen3 and Granite prompting experiments and the exploratory Claude and GPT chat evaluation. He prepared the combined tables, paired bootstrap, and diagnostic figures.
 
 ## Layout
 - `data/raw/` LIAR TSVs go here (not committed, see `data/README.md` for source and MD5s)

@@ -1,0 +1,9 @@
+split,model,protocol,n,text_correct,metadata_correct,text_accuracy,metadata_accuracy,delta_accuracy,text_macro_f1,metadata_macro_f1,delta_macro_f1,text_binary_macro_f1,metadata_binary_macro_f1,delta_binary_macro_f1
+official,Claude Sonnet 5.5,"web chat, 60 claims in one message",60,18,22,0.3,0.366667,0.066667,0.280678,0.34213,0.061452,0.647552,0.780344,0.132792
+official,GPT-6.2 Sol,"web chat, 60 claims in one message",60,23,23,0.383333,0.383333,0.0,0.376674,0.37193,-0.004744,0.799107,0.748252,-0.050855
+official,llm-qwen3-1.7b,"local Ollama, one claim per request",60,16,14,0.266667,0.233333,-0.033334,0.169841,0.176052,0.006211,0.631696,0.633333,0.001637
+official,llm-granite4-micro,"local Ollama, one claim per request",60,17,14,0.283333,0.233333,-0.05,0.208929,0.186147,-0.022782,0.682726,0.425445,-0.257281
+disjoint,Claude Sonnet 5.5,"web chat, 60 claims in one message",60,18,16,0.3,0.266667,-0.033333,0.274682,0.245882,-0.0288,0.732143,0.732143,0.0
+disjoint,GPT-6.2 Sol,"web chat, 60 claims in one message",60,21,21,0.35,0.35,0.0,0.353883,0.350033,-0.00385,0.712757,0.64517,-0.067587
+disjoint,llm-qwen3-1.7b,"local Ollama, one claim per request",60,12,12,0.2,0.2,0.0,0.121925,0.151793,0.029868,0.558824,0.678964,0.12014
+disjoint,llm-granite4-micro,"local Ollama, one claim per request",60,14,12,0.233333,0.2,-0.033333,0.139831,0.161896,0.022065,0.536894,0.455462,-0.081432

@@ -1,10 +1,9 @@
 """Build the primary LIAR result tables, paired bootstrap, and figures.
 
 Run with python src/prepare_results.py after placing the original LIAR TSVs in
-data/raw/. Transformer exports are matched to the canonical test order and
-validated against their saved scores before shared scoring.
+data/raw/. Use export_transformers.py to refresh the shared predictions when
+transformer JSONs change.
 """
-import json
 from pathlib import Path
 
 import matplotlib
@@ -16,7 +15,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 from data import LABELS, load_splits
-from evaluate import UNPARSEABLE, evaluate, rebuild, scores, to_ids
+from evaluate import UNPARSEABLE, rebuild, to_ids
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "results"
@@ -27,8 +26,6 @@ SPLITS = ("official", "disjoint")
 SEEDS = (412, 413, 414)
 RESAMPLES = 1000
 BOOTSTRAP_SEED = 412
-# Learning rates selected on validation by the transformer team.
-LEARNING_RATES = {"roberta-base": 2e-5, "roberta-large": 1e-5}
 MODEL_NAMES = {
     "lr": "TF-IDF + LR", "roberta-base": "RoBERTa-base",
     "roberta-large": "RoBERTa-large", "llm-qwen3-1.7b": "Qwen3 1.7B",
@@ -42,47 +39,6 @@ METRICS = {
 }
 TEX_END = r" \\"
 BLUE, ORANGE = "#176589", "#b45228"
-
-
-def import_transformers(tests):
-    selected = {}
-    for path in sorted((RESULTS / "transformers").glob("roberta-*.json")):
-        run = json.loads(path.read_text(encoding="utf-8"))
-        args = run["args"]
-        model, split, seed = args["model"], args["split"], args["seed"]
-        if (
-            args["task"] != "6way" or args["drop"] or args.get("raw_credit")
-            or args["lr"] != LEARNING_RATES.get(model) or run["val_macro_f1"] < 0.10
-        ):
-            continue
-        if args["meta"] == "none":
-            inp, history = "text", "none"
-        elif args["meta"] == "all" and args.get("clean_credit"):
-            inp, history = "text+meta", "clean"
-        else:
-            continue
-        key = (model, split, inp, seed)
-        if key in selected:
-            raise ValueError(f"Duplicate transformer setting {key}")
-        actual, pred = tests[split], run["test_pred"]
-        if len(actual) != len(pred):
-            raise ValueError(f"{path.name} has the wrong number of predictions")
-        aligned = scores(actual.label, pred)
-        for field, saved_field in (("accuracy", "acc"), ("macro_f1", "macro_f1"),
-                                   ("weighted_f1", "weighted_f1")):
-            if abs(aligned[field] - run[saved_field]) > 0.00000051:
-                raise ValueError(f"{path.name} does not reproduce {field} in canonical test order")
-        info = {"model": model, "input": inp, "history": history, "dropped": "none",
-                "split": split, "shots": 0, "seed": seed}
-        selected[key] = (info, actual, pred)
-
-    expected = {(model, split, inp, seed) for model in LEARNING_RATES for split in SPLITS
-                for inp in INPUT_NAMES for seed in SEEDS}
-    if selected.keys() != expected:
-        raise ValueError(f"Unexpected transformer grid. Missing {expected - selected.keys()}, "
-                         f"extra {selected.keys() - expected}")
-    for info, actual, pred in selected.values():
-        evaluate(info, actual.id, actual.label, pred)
 
 
 def read_predictions(name, test):
@@ -280,7 +236,6 @@ def main():
     plt.rcParams.update({"font.size": 8, "axes.spines.top": False, "axes.spines.right": False,
                          "pdf.fonttype": 42})
     tests = {split: load_splits(split)[2] for split in SPLITS}
-    import_transformers(tests)
     runs = rebuild()
     full, comparison = comparison_tables(runs)
     paired_bootstrap(full, tests)
