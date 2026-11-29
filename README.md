@@ -4,7 +4,7 @@ Political misinformation detection on LIAR (Wang, 2017). We compare TF-IDF + log
 
 Team: Om Patel, Yusif Shawish, Noah Pyrzanowski. Application track.
 
-Full result tables: [`results/RESULTS.md`](results/RESULTS.md) (generated from the JSON files, not typed by hand).
+The [primary model comparison](results/model_comparison.csv) and [paired bootstrap](results/paired_bootstrap.csv) use the final clean-metadata runs. [Earlier runs and leakage checks](results/RESULTS.md) are also available.
 
 ## Status
 
@@ -15,13 +15,13 @@ Full result tables: [`results/RESULTS.md`](results/RESULTS.md) (generated from t
 | 3.3 Transformers, text only | Done: BERT/RoBERTa base and large, LR grid for base models. RoBERTa-large 6-way rerun (Nov 28) on both splits, seeds 412-414 |
 | 3.4 Metadata in transformers | Done for all four models (raw and corrected credit), RoBERTa-base field ablation and disjoint split (3 seeds for RoBERTa-base). Corrected-credit numbers on the official split are leaky (see findings) |
 | 3.5 Intermediate report | Written for Nov 1 (Section 4 text in `report/`) |
-| 3.6 LLM zero/few-shot | Script ready (`src/llm_prompting.py`), not run |
+| 3.6 LLM zero/few-shot | All eight Qwen3 1.7B settings complete, with shared scores and per-statement predictions |
 | 3.7 Bias and generalization | Speaker-disjoint split saved in `data/splits/`. Party bias (`bias.py`, Nov 28) done for LR, RoBERTa-base and RoBERTa-large on both splits: `results/bias.csv`, `report/figures/bias.pdf` |
-| 3.8 Seeds, CIs, figures | RoBERTa-base and RoBERTa-large text and clean-meta runs have seeds 412-414. Other models are seed 412 only. Bootstrap CIs for the bias gaps |
+| 3.8 Seeds, CIs, figures | Matched RoBERTa seeds 412–414, paired bootstrap on both splits, final comparison tables, and diagnostic figures are ready |
 
 ## Key findings so far
 
-All test macro-F1, 6-way, seed 412 unless a mean over seeds is given. With 1,283 test rows, differences under about 0.03 are noise.
+These findings use six-class test macro-F1 and seed 412 unless a mean over seeds is given.
 
 1. **Raw credit history leaks the label.** LIAR's credit counts include the statement being classified. Logistic regression goes from 0.254 (text) to 0.418 with raw metadata, but only to 0.266 once `data.correct_credit()` removes the row's own label. About 93% of the metadata gain is leakage.
 2. **The correction is not enough for models that can memorize speakers.** The counts are one snapshot per speaker, so the corrected history is `speaker_total - onehot(label)`. Training labels reveal each speaker's total. A lookup with no learning (`src/leak_check.py`) uses this to label 83.6% of official test rows at 99.7% accuracy, for 0.872 macro-F1 overall. Leaving the speaker name out doesn't help: history plus party/job/state still labels 80.7% of rows (0.847 macro-F1), and history alone 57.0% (0.686). LR can't do this lookup. Transformers seem to partly learn it: RoBERTa-large with *corrected* credit scores 0.503, above its raw-credit run (0.481). On the speaker-disjoint split the lookup finds nothing.
@@ -32,9 +32,18 @@ All test macro-F1, 6-way, seed 412 unless a mean over seeds is given. With 1,283
 6. **Clean metadata doesn't raise accuracy, but it shifts errors by party.** Text-only models flag true-leaning statements as false-leaning at similar rates for both parties (Republican minus Democrat gap, official split: LR +0.025, RoBERTa-base +0.070). With clean metadata the gap grows to +0.286 (LR) and +0.234 (RoBERTa-base), and false Democratic statements are missed more often. RoBERTa-large shows a gap already on text (+0.111) that grows to +0.202 with clean metadata, while its macro-F1 barely moves (0.282 to 0.295 official, 0.287 to 0.270 disjoint). The gap stays on the disjoint split (RoBERTa-base +0.184, RoBERTa-large +0.113), so it comes from party-level cues, not speaker memorization. Base rates differ: 45.9% of Republican test statements are false-leaning vs 32.7% of Democratic ones. Numbers in `results/bias.csv` and `results/bias_gap.csv` (95% bootstrap intervals).
 7. **Leave-one-field-out results for RoBERTa-base are unstable.** Rerunning seed 412 with a different batch setup moved the full model from 0.315 to 0.381 and single ablations by up to 0.09. They aren't usable on the official split while history leaks. Only dropping credit brings it back to text level (0.295).
 
-## What needs deciding next
-- Rerun metadata runs with the clean history (`--clean-credit`). The corrected-history runs so far stay in the report only as the leaky reference. The speaker-disjoint split stays the test for unseen speakers (they have no history there).
-- Run the LLM experiments (3.6), then seeds 1-3 and bootstrap CIs for the final tables.
+## Final analysis assets
+
+- `results/runs.csv` contains per-run scores. `results/predictions/` contains the statement IDs, true labels, and predictions.
+- `report/tables/models_official.tex` and `report/tables/models_disjoint.tex` compare text and clean metadata. The tables report sample standard deviations for the three-seed RoBERTa conditions. Binary macro-F1 groups predictions from the six-class models.
+- `report/tables/paired_bootstrap.tex` reports differences in six-class macro-F1 and 95% confidence intervals. For metadata gain minus scale gain, the estimate is +0.009 on the official split (95% CI −0.012 to +0.031) and −0.022 on the speaker-disjoint split (95% CI −0.041 to −0.002).
+- `report/figures/` contains the confusion matrices, per-label precision and recall, clean LR ablation, and party-bias figures. The first two figures use the highest-scoring official text and clean-metadata conditions by mean macro-F1 and show the seed closest to each mean. The clean field ablation covers logistic regression. Earlier RoBERTa field ablations used the older credit-history correction.
+
+## Contributions
+
+- Om Patel built the data pipeline, leakage fix, logistic regression baseline, and party-bias analysis. He ran the successful RoBERTa-large reruns and supplied the dataset and bias write-up.
+- Yusif Shawish trained the RoBERTa-base models, produced the clean-metadata runs, and set up the RoBERTa-large reruns.
+- Noah Pyrzanowski ran the Qwen3 prompting experiments and prepared the combined tables, paired bootstrap, and diagnostic figures.
 
 ## Layout
 - `data/raw/` LIAR TSVs go here (not committed, see `data/README.md` for source and MD5s)
@@ -74,7 +83,9 @@ python leak_check.py
 python summarize_results.py
 python bias.py                      # after new prediction files land
 python report_numbers.py            # then recompile report/om_sections.tex
-LLM_BASE_URL=... LLM_API_KEY=... python llm_prompting.py --model <name> --shots 0 --meta none
+LLM_BASE_URL=... LLM_API_KEY=... python llm_prompting.py --model <name> --grid --smoke
+LLM_BASE_URL=... LLM_API_KEY=... python llm_prompting.py --model <name> --grid
+python prepare_results.py
 ```
 
 Transformer setup: 4 epochs, effective batch 32 (large: 16), max length 160, 10% warmup, weight decay 0.01, best epoch by validation macro-F1, seed 412. Base models use fp16, large models bf16. Base model LR picked from {1e-5, 2e-5, 3e-5} on validation; large models use 1e-5. The grid ran on an RTX 4060 laptop GPU (8 GB) on Nov 1-2, 2026, about 4 min per base run and 15 min per large run. RoBERTa-base seeds 413/414 and the seed-412 reruns of its metadata, ablation and disjoint runs (Nov 25) used micro-batch 16 with 2 accumulation steps, so the same effective batch of 32. The old seed-412 files are kept in `results/transformers/om_setup/`.

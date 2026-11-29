@@ -62,3 +62,16 @@ def test_bad_values_rejected(tmp_path):
         evaluate({**INFO, "split": "random"}, [1], ["true"], ["true"], results=tmp_path)
     with pytest.raises(AssertionError):
         evaluate(INFO, [1], ["very-true"], ["true"], results=tmp_path)
+
+
+def test_unparseable_predictions_are_errors_in_both_tasks(tmp_path):
+    actual = ["false", "false", "true", "true"]
+    predictions = ["unparseable", "false", "unparseable", "true"]
+    row = evaluate(INFO, range(4), actual, predictions, results=tmp_path)
+
+    assert row["accuracy"] == 0.5
+    assert row["binary_macro_f1"] == pytest.approx(2 / 3, abs=1e-6)
+    assert row["recall_false"] == row["recall_true"] == 0.5
+    saved = pd.read_csv(tmp_path / "predictions" / f"{run_name(INFO)}.csv")
+    assert saved.pred_label.tolist() == predictions
+    assert rebuild(tmp_path).iloc[0].to_dict() == row
