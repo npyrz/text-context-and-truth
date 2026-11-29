@@ -6,6 +6,7 @@
              ids=test["id"], y_true=test["label"], y_pred=pred)
 
 y_true / y_pred can be label strings or indices 0-5 in our label order.
+Predictions may also be "unparseable", which is counted as an error.
 It writes results/predictions/<run_name>.csv (id, true_label, pred_label) and puts one row
 in results/runs.csv. Rerunning the same run_name replaces its row instead of adding a second.
 
@@ -22,6 +23,7 @@ from sklearn.metrics import accuracy_score, f1_score, precision_recall_fscore_su
 from data import LABELS
 
 RESULTS = Path(__file__).resolve().parent.parent / "results"
+UNPARSEABLE = "unparseable"
 KEYS = ["model", "input", "history", "dropped", "split", "shots", "seed"]
 ALLOWED = {"input": {"text", "text+meta"}, "history": {"clean", "raw", "corrected", "none"},
            "split": {"official", "disjoint"}}
@@ -45,11 +47,13 @@ def parse_run_name(name):
     return info
 
 
-def to_ids(y):
-    """Label strings or ints -> ints 0-5."""
+def to_ids(y, *, allow_unparseable=False):
+    """Map labels to 0–5 and an explicitly allowed unparseable prediction to -1."""
     out = []
     for v in y:
-        if isinstance(v, str) and not v.isdigit():
+        if allow_unparseable and v == UNPARSEABLE:
+            out.append(-1)
+        elif isinstance(v, str) and not v.isdigit():
             assert v in LABELS, f"unknown label {v!r}"
             out.append(LABELS.index(v))
         else:
@@ -59,13 +63,17 @@ def to_ids(y):
 
 
 def scores(y_true, y_pred):
-    t, p = to_ids(y_true), to_ids(y_pred)
+    t, p = to_ids(y_true), to_ids(y_pred, allow_unparseable=True)
+    # Use a separate code so an unparseable reply misses either binary class.
+    true_binary = [int(x >= 3) for x in t]
+    pred_binary = [2 if x == -1 else int(x >= 3) for x in p]
+    binary_labels = sorted(set(true_binary) | (set(pred_binary) - {2}))
     row = {"accuracy": accuracy_score(t, p),
            "macro_f1": f1_score(t, p, average="macro", labels=range(6), zero_division=0),
            "weighted_f1": f1_score(t, p, average="weighted", labels=range(6), zero_division=0),
            # half-true and above = true-leaning
-           "binary_macro_f1": f1_score([x >= 3 for x in t], [x >= 3 for x in p], average="macro",
-                                       zero_division=0)}
+           "binary_macro_f1": f1_score(true_binary, pred_binary, average="macro",
+                                       labels=binary_labels, zero_division=0)}
     pr, rc, _, _ = precision_recall_fscore_support(t, p, labels=range(6), zero_division=0)
     for i, l in enumerate(LABELS):
         row[f"precision_{l}"], row[f"recall_{l}"] = pr[i], rc[i]
@@ -86,9 +94,10 @@ def evaluate(run_info, ids, y_true, y_pred, results=RESULTS):
     assert len(ids) == len(y_true) == len(y_pred), "ids, y_true and y_pred must be the same length"
     assert len(set(ids)) == len(ids), "ids must be unique"
 
+    pred_ids = to_ids(y_pred, allow_unparseable=True)
     (results / "predictions").mkdir(parents=True, exist_ok=True)
     pd.DataFrame({"id": ids, "true_label": [LABELS[i] for i in to_ids(y_true)],
-                  "pred_label": [LABELS[i] for i in to_ids(y_pred)]}
+                  "pred_label": [UNPARSEABLE if i == -1 else LABELS[i] for i in pred_ids]}
                  ).to_csv(results / "predictions" / f"{name}.csv", index=False)
 
     row = {"run_name": name, **{k: run_info[k] for k in KEYS}, **scores(y_true, y_pred)}
@@ -105,7 +114,7 @@ def rebuild(results=RESULTS):
     results = Path(results)
     rows = []
     for f in sorted((results / "predictions").glob("*.csv")):
-        p = pd.read_csv(f)
+        p = pd.read_csv(f, dtype={"id": str, "true_label": str, "pred_label": str})
         rows.append({"run_name": f.stem, **parse_run_name(f.stem), **scores(p.true_label, p.pred_label)})
     df = _write_runs(rows, results)
     print(f"rebuilt {results / 'runs.csv'}: {len(df)} runs")

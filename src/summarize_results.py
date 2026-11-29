@@ -39,9 +39,10 @@ def best_lr(model):
     return max(rs, key=lambda r: r["val_macro_f1"])["args"]["lr"] if rs else (1e-5 if "large" in model else 2e-5)
 
 
-def name(model, meta="none", drop="", raw=False, split="official", task="6way", lr=None):
+def name(model, meta="none", drop="", raw=False, split="official", task="6way", lr=None, clean=False):
     lr = best_lr(model) if lr is None else lr
     return (f"{model}_{meta}{'-' + drop if drop else ''}{'_rawcredit' if raw else ''}"
+            f"{'_cleancredit' if clean else ''}"
             f"_{split}_{task}_lr{lr:g}_s412")
 
 
@@ -125,14 +126,15 @@ def main():
     md.append(table(["Model", "Text", "Text + meta (corrected)", "Text + meta (raw)"], rows))
     md.append("")
 
-    md += ["## 4b. Main grid over seeds (6-way, corrected credit)", "",
+    md += ["## 4b. Main grid over seeds (6-way)", "",
            "Test macro-F1 for each seed, then mean ± sample SD. Same-seed reruns on the same GPU differ by "
            "~0.02 (GPU nondeterminism), so compare means, and use the paired bootstrap before claiming a difference.", ""]
     rows = []
     for mm in MODELS:
-        for meta, mlabel in [("none", "text"), ("all", "text + meta")]:
+        for meta, clean, mlabel in [("none", False, "text"), ("all", False, "text + meta (corrected, leaky)"),
+                                    ("all", True, "text + meta (clean history)")]:
             for split in ["official", "disjoint"]:
-                base = name(mm, meta, split=split)[:-len("_s412")]
+                base = name(mm, meta, split=split, clean=clean)[:-len("_s412")]
                 ok = {s: TR[f"{base}_s{s}"] for s in SEEDS if f"{base}_s{s}" in TR}
                 if not ok:
                     continue
@@ -143,8 +145,8 @@ def main():
                         if fs else "n/a")
                 rows.append([mm, mlabel, split] + cells + [mean])
     md.append(table(["Model", "Input", "Split"] + [f"s{s}" for s in SEEDS] + ["Mean ± SD"], rows))
-    md += ["", "> The official-split metadata gain is an upper bound: corrected credit still leaks the label for "
-           "seen speakers (section 6). The disjoint split is the clean test of metadata.", ""]
+    md += ["", "> Corrected credit still leaks the label for seen speakers on the official split (section 6), so its "
+           "gain there is an upper bound. The clean history (training labels only) is the honest metadata condition.", ""]
 
     md += ["## 5. Leave-one-field-out ablation (official, 6-way, corrected credit)", "",
            "Full model minus one metadata field. Same leakage caveat as section 3.", ""]

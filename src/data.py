@@ -117,7 +117,9 @@ def speaker_disjoint(df: pd.DataFrame, seed: int = 412):
 
     Target sizes roughly match the official 80/10/10 split.
     """
-    sizes = df["speaker"].value_counts()
+    # most rows first, ties in order of first appearance; spelled out because pandas 2.x
+    # value_counts() orders ties differently, which gave a different split
+    sizes = df["speaker"].value_counts(sort=False).sort_values(ascending=False, kind="stable")
     rng = np.random.default_rng(seed)
     # The very largest speakers (e.g. barack-obama, ~600 rows) would swamp a 10% split,
     # so they always stay in train; everyone else is shuffled and assigned greedily.

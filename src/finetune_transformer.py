@@ -112,7 +112,10 @@ def main():
             f"{'_rawcredit' if a.raw_credit else ''}{'_cleancredit' if a.clean_credit else ''}"
             f"_{a.split}_{a.task}_lr{a.lr:g}_s{a.seed}")
     cuda = torch.cuda.is_available()
-    use_bf16 = cuda and torch.cuda.is_bf16_supported() and (a.bf16 or "large" in a.model)
+    # Native bf16 needs compute capability 8.0+ (Ampere). On older GPUs such as the T4 (7.5),
+    # is_bf16_supported() can still say True through slow emulation, so check the hardware.
+    native_bf16 = cuda and torch.cuda.get_device_capability()[0] >= 8 and torch.cuda.is_bf16_supported()
+    use_bf16 = native_bf16 and (a.bf16 or "large" in a.model)
     args = TrainingArguments(
         output_dir=str(ROOT / "checkpoints" / name), learning_rate=a.lr,
         per_device_train_batch_size=a.bs, gradient_accumulation_steps=a.grad_accum,
