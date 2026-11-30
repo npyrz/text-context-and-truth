@@ -45,7 +45,7 @@ Validation macro-F1 picks the learning rate. Test macro-F1 (accuracy) shown next
 | roberta-base | 2e-05 | 0.280 | 0.284 (0.292) | yes |
 | roberta-base | 3e-05 | 0.279 | 0.283 (0.279) |  |
 | bert-large-uncased | 1e-05 | 0.274 | 0.283 (0.281) | yes |
-| roberta-large | 1e-05 | 0.055 | 0.054 (0.194) **diverged** | yes |
+| roberta-large | 1e-05 | 0.293 | 0.277 (0.273) | yes |
 
 ## 3. Transformers: text vs. metadata (official split)
 
@@ -59,7 +59,7 @@ Each model at its picked learning rate. Binary = half-true and above vs. the res
 | bert-base-uncased | 0.286 (0.288) | 0.281 (0.288) | 0.480 (0.475) | 0.634 (0.650) |
 | roberta-base | 0.284 (0.292) | 0.381 (0.383) | 0.471 (0.465) | 0.640 (0.652) |
 | bert-large-uncased | 0.283 (0.281) | 0.286 (0.287) | 0.463 (0.458) | 0.632 (0.640) |
-| roberta-large | 0.054 (0.194) **diverged** | 0.503 (0.507) | 0.481 (0.473) | 0.609 (0.641) |
+| roberta-large | 0.277 (0.273) | 0.503 (0.507) | 0.481 (0.473) | 0.609 (0.641) |
 
 ## 4. Speaker-disjoint split (6-way)
 
@@ -70,24 +70,29 @@ No speaker appears in more than one split (`data.speaker_disjoint(seed=412)`).
 | TF-IDF + LR | 0.227 (0.230) | 0.225 (0.231) | 0.406 (0.416) |
 | roberta-base | 0.279 (0.278) | 0.297 (0.312) | 0.431 (0.439) |
 
-## 4b. Main grid over seeds (6-way, corrected credit)
+## 4b. Main grid over seeds (6-way)
 
 Test macro-F1 for each seed, then mean ± sample SD. Same-seed reruns on the same GPU differ by ~0.02 (GPU nondeterminism), so compare means, and use the paired bootstrap before claiming a difference.
 
 | Model | Input | Split | s412 | s413 | s414 | Mean ± SD |
 |---|---|---|---|---|---|---|
 | bert-base-uncased | text | official | 0.286 | not run | not run | 0.286 |
-| bert-base-uncased | text + meta | official | 0.281 | not run | not run | 0.281 |
+| bert-base-uncased | text + meta (corrected, leaky) | official | 0.281 | not run | not run | 0.281 |
 | roberta-base | text | official | 0.284 | 0.287 | 0.291 | 0.287 ± 0.004 |
 | roberta-base | text | disjoint | 0.279 | 0.295 | 0.269 | 0.281 ± 0.013 |
-| roberta-base | text + meta | official | 0.381 | 0.371 | 0.355 | 0.369 ± 0.013 |
-| roberta-base | text + meta | disjoint | 0.297 | 0.235 | 0.263 | 0.265 ± 0.031 |
+| roberta-base | text + meta (corrected, leaky) | official | 0.381 | 0.371 | 0.355 | 0.369 ± 0.013 |
+| roberta-base | text + meta (corrected, leaky) | disjoint | 0.297 | 0.235 | 0.263 | 0.265 ± 0.031 |
+| roberta-base | text + meta (clean history) | official | 0.297 | 0.290 | 0.286 | 0.291 ± 0.006 |
+| roberta-base | text + meta (clean history) | disjoint | 0.275 | 0.263 | 0.257 | 0.265 ± 0.009 |
 | bert-large-uncased | text | official | 0.283 | not run | not run | 0.283 |
-| bert-large-uncased | text + meta | official | 0.286 | not run | not run | 0.286 |
-| roberta-large | text | official | 0.054 **diverged** | not run | not run | n/a |
-| roberta-large | text + meta | official | 0.503 | not run | not run | 0.503 |
+| bert-large-uncased | text + meta (corrected, leaky) | official | 0.286 | not run | not run | 0.286 |
+| roberta-large | text | official | 0.277 | 0.278 | 0.290 | 0.282 ± 0.008 |
+| roberta-large | text | disjoint | 0.287 | 0.279 | 0.294 | 0.287 ± 0.007 |
+| roberta-large | text + meta (corrected, leaky) | official | 0.503 | not run | not run | 0.503 |
+| roberta-large | text + meta (clean history) | official | 0.288 | 0.290 | 0.308 | 0.295 ± 0.011 |
+| roberta-large | text + meta (clean history) | disjoint | 0.275 | 0.275 | 0.261 | 0.270 ± 0.008 |
 
-> The official-split metadata gain is an upper bound: corrected credit still leaks the label for seen speakers (section 6). The disjoint split is the clean test of metadata.
+> Corrected credit still leaks the label for seen speakers on the official split (section 6), so its gain there is an upper bound. The clean history (training labels only) is the honest metadata condition.
 
 ## 5. Leave-one-field-out ablation (official, 6-way, corrected credit)
 
@@ -131,7 +136,3 @@ Dropping the speaker name (the shared `metadata.py` line) does not remove the le
 | disjoint | history only | 0.0% | n/a | 0.057 (0.207) |
 
 Clean history columns are identical when valid/test labels are shuffled: official True, disjoint True.
-
-## Failed runs
-
-- `roberta-large_none_official_6way_lr1e-05_s412`: collapsed to a single class (val macro-F1 0.055). Needs a rerun with another seed or LR.

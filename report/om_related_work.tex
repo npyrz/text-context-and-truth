@@ -1,0 +1,14 @@
+% Om's Related Work section (section 2 of the final report).
+% Citations are in report/references.bib. To use in the main report:
+%   \input{om_related_work}
+%   ...
+%   \bibliography{references}
+% src/report_numbers.py also puts a readable copy at the top of report/om_sections.md.
+
+\section{Related Work}
+\label{sec:related}
+\textbf{LIAR and speaker metadata.} LIAR~\cite{wang2017liar} paired about 12.8k PolitiFact statements with six truthfulness labels and with metadata about the speaker, including a credit history of how the speaker's statements had been rated. Wang reported that a hybrid model using this metadata did better than one using the statement alone. Later work built on the speaker information: Long et al.~\cite{long2017speaker} added multi-perspective speaker profiles, including the credit history, and Kirilin and Strube~\cite{kirilin2018credibility} modeled the speaker's credibility. Alhindi et al.~\cite{alhindi2018evidence} instead added the fact-checkers' written justifications (LIAR-PLUS), which we treat as out of scope because a justification is written after the verdict. Mifsud et al.~\cite{mifsud2021trust} asked whether models trained on LIAR really classify the statements. The metadata models above used the credit history as released. We showed that it contains the test labels (Section~\ref{sec:leak}), so gains measured with it are not evidence that speaker information helps.
+
+\textbf{Text models and LLMs.} Automated fact-checking has moved from feature-based classifiers to pretrained transformers~\cite{devlin2019bert,liu2019roberta} and prompted large language models~\cite{guo2022survey}. Pelrine et al.~\cite{pelrine2021simple} found that simple baselines are hard to beat on misinformation benchmarks. Lee et al.~\cite{lee2020lmfact} tested language models as fact checkers, and later studies evaluated GPT-3 and GPT-4 on LIAR~\cite{buchholz2023gpt3,pelrine2023gpt4}. Hu et al.~\cite{hu2024badactor} found that LLMs did worse than fine-tuned smaller models as fake-news detectors, but their rationales helped those smaller models. We compared these model families on the same splits, with and without the same metadata, so that the effect of metadata and the effect of model size could be measured against each other.
+
+\textbf{Shortcuts and leakage.} Models often learn shortcuts: features that predict the label in a benchmark but do not reflect the intended task~\cite{geirhos2020shortcut,zhou2024shortcut}. Data leakage, where the features carry information about the target that would not be available at prediction time, is a common source of such inflated results~\cite{kaufman2012leakage}. The credit history in LIAR is both: it leaks the label directly, and a model can use it to recognize the speaker rather than judge the statement. Our speaker-disjoint split and party-bias analysis tested how much of a model's behavior came from who was speaking.

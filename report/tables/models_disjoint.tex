@@ -1,0 +1,20 @@
+\begin{tabular}{llrrrrr}
+\toprule
+Model & Input & Shots & Accuracy & Macro-F1 & Weighted F1 & Binary F1 \\
+\midrule
+TF-IDF + LR & Text & -- & $0.236$ & $0.231$ & $0.237$ & $0.581$ \\
+TF-IDF + LR & Text + metadata & -- & $0.233$ & $0.224$ & $0.233$ & $0.590$ \\
+RoBERTa-base & Text & -- & $0.284 \pm 0.012$ & $0.281 \pm 0.013$ & $0.283 \pm 0.012$ & $0.645 \pm 0.002$ \\
+RoBERTa-base & Text + metadata & -- & $0.287 \pm 0.011$ & $0.265 \pm 0.009$ & $0.279 \pm 0.010$ & $0.643 \pm 0.004$ \\
+RoBERTa-large & Text & -- & $0.295 \pm 0.009$ & $\mathbf{0.287 \pm 0.007}$ & $0.293 \pm 0.008$ & $0.643 \pm 0.013$ \\
+RoBERTa-large & Text + metadata & -- & $0.289 \pm 0.004$ & $0.270 \pm 0.008$ & $0.282 \pm 0.005$ & $0.641 \pm 0.012$ \\
+Qwen3 1.7B & Text & 0 & $0.221$ & $0.110$ & $0.127$ & $0.505$ \\
+Qwen3 1.7B & Text + metadata & 0 & $0.160$ & $0.101$ & $0.100$ & $0.560$ \\
+Qwen3 1.7B & Text & 6 & $0.208$ & $0.112$ & $0.120$ & $0.564$ \\
+Qwen3 1.7B & Text + metadata & 6 & $0.215$ & $0.154$ & $0.168$ & $0.601$ \\
+Granite 4.0 Micro & Text & 0 & $0.200$ & $0.153$ & $0.151$ & $0.572$ \\
+Granite 4.0 Micro & Text + metadata & 0 & $0.153$ & $0.113$ & $0.113$ & $0.485$ \\
+Granite 4.0 Micro & Text & 6 & $0.214$ & $0.134$ & $0.138$ & $0.505$ \\
+Granite 4.0 Micro & Text + metadata & 6 & $0.211$ & $0.169$ & $0.169$ & $0.421$ \\
+\bottomrule
+\end{tabular}

@@ -1,0 +1,7 @@
+split,contrast,macro_f1_difference,ci_low,ci_high,n_test,n_seeds,resamples,bootstrap_seed
+official,Metadata gain,0.003976,-0.016297,0.025592,1283,3,1000,412
+official,Scale gain,-0.005509,-0.021743,0.012461,1283,3,1000,412
+official,Metadata minus scale,0.009485,-0.011676,0.030581,1283,3,1000,412
+disjoint,Metadata gain,-0.016210,-0.035350,0.003832,1283,3,1000,412
+disjoint,Scale gain,0.005575,-0.011389,0.023693,1283,3,1000,412
+disjoint,Metadata minus scale,-0.021785,-0.041491,-0.001538,1283,3,1000,412
