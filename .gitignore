@@ -1,6 +1,8 @@
 __pycache__/
 checkpoints/
 results/llm/cache_*.jsonl
+results/llm/cache_*.sqlite3*
+results/llm/smoke/
 *.aux
 *.log
 *.bbl

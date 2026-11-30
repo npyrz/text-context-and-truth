@@ -15,7 +15,7 @@ Full result tables: [`results/RESULTS.md`](results/RESULTS.md) (generated from t
 | 3.3 Transformers, text only | Done: BERT/RoBERTa base and large, LR grid for base models. RoBERTa-large 6-way diverged and needs a rerun |
 | 3.4 Metadata in transformers | Done for all four models (raw and corrected credit), RoBERTa-base field ablation and disjoint split (3 seeds for RoBERTa-base). Corrected-credit numbers on the official split are leaky (see findings) |
 | 3.5 Intermediate report | Written for Nov 1 (Section 4 text in `report/`) |
-| 3.6 LLM zero/few-shot | Script ready (`src/llm_prompting.py`), not run |
+| 3.6 LLM zero/few-shot | Runner and shared scoring support both splits (`src/llm_prompting.py`) |
 | 3.7 Bias and generalization | Speaker-disjoint split saved in `data/splits/`, run for LR and RoBERTa-base. LR per-party errors done |
 | 3.8 Seeds, CIs, figures | RoBERTa-base main grid has seeds 412-414. Other models are seed 412 only. No CIs or figures yet |
 
@@ -70,8 +70,11 @@ python baseline_lr.py
 python run_grid.py                  # GPU; or one run: python finetune_transformer.py --model roberta-base --meta all
 python leak_check.py
 python summarize_results.py
-LLM_BASE_URL=... LLM_API_KEY=... python llm_prompting.py --model <name> --shots 0 --meta none
+LLM_BASE_URL=... LLM_API_KEY=... python llm_prompting.py --model <name> --grid --smoke
+LLM_BASE_URL=... LLM_API_KEY=... python llm_prompting.py --model <name> --grid
 ```
+
+The LLM smoke test uses 20 validation statements per split and writes its results separately. The full grid saves one row per setting in `results/runs.csv` with statement-level predictions. Rerun the same command to resume from cached replies. For local Ollama, set the base URL to `http://127.0.0.1:11434/v1` and the key to `ollama`. Pass `--no-thinking` for Qwen3.
 
 Transformer setup: 4 epochs, effective batch 32 (large: 16), max length 160, 10% warmup, weight decay 0.01, best epoch by validation macro-F1, seed 412. Base models use fp16, large models bf16. Base model LR picked from {1e-5, 2e-5, 3e-5} on validation; large models use 1e-5. The grid ran on an RTX 4060 laptop GPU (8 GB) on Nov 1-2, 2026, about 4 min per base run and 15 min per large run. RoBERTa-base seeds 413/414 and the seed-412 reruns of its metadata, ablation and disjoint runs (Nov 25) used micro-batch 16 with 2 accumulation steps, so the same effective batch of 32. The old seed-412 files are kept in `results/transformers/om_setup/`.
 
