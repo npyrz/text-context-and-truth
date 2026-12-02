@@ -5,7 +5,7 @@
 %   \bibliography{references}
 % src/report_numbers.py also puts a readable copy at the top of report/om_sections.md.
 
-\section{Related Work}
+\subsection{Related Work}
 \label{sec:related}
 \textbf{LIAR and speaker metadata.} LIAR~\cite{wang2017liar} paired about 12.8k PolitiFact statements with six truthfulness labels and with metadata about the speaker, including a credit history of how the speaker's statements had been rated. Wang reported that a hybrid model using this metadata did better than one using the statement alone. Later work built on the speaker information: Long et al.~\cite{long2017speaker} added multi-perspective speaker profiles, including the credit history, and Kirilin and Strube~\cite{kirilin2018credibility} modeled the speaker's credibility. Alhindi et al.~\cite{alhindi2018evidence} instead added the fact-checkers' written justifications (LIAR-PLUS), which we treat as out of scope because a justification is written after the verdict. Mifsud et al.~\cite{mifsud2021trust} asked whether models trained on LIAR really classify the statements. The metadata models above used the credit history as released. We showed that it contains the test labels (Section~\ref{sec:leak}), so gains measured with it are not evidence that speaker information helps.
 
