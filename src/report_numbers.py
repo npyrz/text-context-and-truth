@@ -112,6 +112,9 @@ def leak():
     k = json.loads((R / "leak_check.json").read_text())
     m("histEqualsDataset", pct(k["history_equals_dataset_label_counts_pct_speakers"]))
     m("histFromOutside", k["history_counts_from_outside_dataset"])
+    m("histConstant", pct(100 * k["history_constant_within_speaker"]))
+    m("lookupResolved", pct(100 * k["official"]["resolved_frac"]))
+    m("lookupResolvedAcc", pct(100 * k["official"]["acc_on_resolved"]))
     off, nn, cl = k["official"], k["no_name"]["official"], k["clean"]["official"]
     m("lookupName", f3(off["macro_f1"]))
     m("lookupNoName", f3(nn["history+party/job/state"]["macro_f1"]))
@@ -265,11 +268,13 @@ def tex_to_md(s, refs=None):
     s = re.sub(r"\\([A-Za-z]+)(\{\})?", lambda g: str(MACROS.get(g[1], g[0])), s)  # numbers
     s = re.sub(r"\\todo\{([^}]*)\}", r"**[TODO: \1]**", s)
     s = re.sub(r"\\textbf\{([^}]*)\}", r"**\1**", s)
-    s = re.sub(r"\\emph\{([^}]*)\}", r"*\1*", s)
+    s = re.sub(r"\\(?:emph|textit)\{([^}]*)\}", r"*\1*", s)
+    s = re.sub(r"\\texttt\{((?:\\[{}]|[^{}])*)\}", r"`\1`", s)
     s = re.sub(r"~?\\cite\{([^}]*)\}", lambda g: " " + cite_md(g[1]), s)
     s = re.sub(r"(Table|Section|Figure)~\\ref\{([^}]*)\}", lambda g: refs.get(g[2], g[0]), s)
     for a, b in [("\\%", "%"), ("``", '"'), ("''", '"'), ("--", "-"), ("\\in", "in"), ("\\{", "{"),
-                 ("\\}", "}"), ("\\log", "log"), ("$", ""), ("\\ ", " "), ("~", " ")]:
+                 ("\\}", "}"), ("\\log", "log"), ("\\_", "_"),
+                 ("\\sum_{j : s_j = s}", "sum over j with s_j = s of"), ("$", ""), ("\\ ", " "), ("~", " ")]:
         s = s.replace(a, b)
     return s
 
@@ -285,12 +290,15 @@ def write_markdown():
             n_tab += 1; refs[label] = f"Table {n_tab}"
         else:
             n_fig += 1; refs[label] = f"Figure {n_fig}"
-    for g in re.finditer(r"\\subsection\{([^}]*)\}\s*\\label\{([^}]*)\}", tex):
+    for g in re.finditer(r"\\(?:sub)*section\{([^}]*)\}\s*\\label\{([^}]*)\}", tex):
         refs[g[2]] = f'the "{g[1]}" section'
 
     def prose(s):
         s = re.sub(r"\\label\{[^}]*\}\n?", "", s)
-        return tex_to_md(re.sub(r"\\subsection\{([^}]*)\}", r"## \1", s), refs)
+        s = re.sub(r"\\\[(.*?)\\\]", r"\n\n    \1\n\n", s, flags=re.S)  # display math as an indented line
+        for cmd, hashes in [("subsubsection", "####"), ("subsection", "###"), ("section", "##")]:
+            s = re.sub(r"\\" + cmd + r"\{([^}]*)\}", hashes + r" \1", s)
+        return tex_to_md(s, refs)
 
     out, pos = [], 0
     for e in envs:
@@ -308,7 +316,7 @@ def write_markdown():
     out.append(prose(tex[pos:]))
     related = "\n".join(l for l in (REPORT / "om_related_work.tex").read_text(encoding="utf-8").splitlines()
                         if not l.startswith("%"))
-    related = re.sub(r"\\label\{[^}]*\}\n?", "", re.sub(r"\\section\{([^}]*)\}", r"## \1", related))
+    related = re.sub(r"\\label\{[^}]*\}\n?", "", re.sub(r"\\subsection\{([^}]*)\}", r"### \1", related))
     md = tex_to_md(related, refs) + "\n\n" + "".join(out)
     head = ("# Om's report sections (readable copy)\n\n"
             "Same text and numbers as `om_related_work.tex` and `om_sections.tex`, which go into the LaTeX report. "
