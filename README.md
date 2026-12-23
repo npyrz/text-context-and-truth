@@ -1,25 +1,46 @@
-# Text, Context, and Truth (CS 412)
+# Text, Context, and Truth
 
-Political misinformation detection on LIAR (Wang, 2017). We compare TF-IDF + logistic regression, fine-tuned BERT/RoBERTa, and prompted LLMs, each with and without speaker metadata. The research question: does speaker metadata help more than a bigger text model, and does any gain hold for speakers the model has never seen?
+**University of Illinois Chicago · CS 412 team project · Fall 2026**
 
-Team: Om Patel, Yusif Shawish, Noah Pyrzanowski. Application track.
+Does knowing who made a political claim help a model classify it? We compared logistic regression, BERT, RoBERTa and prompted language models on the six truthfulness labels in the [LIAR dataset](data/README.md). We tested both the original split and a second split where every test speaker was new to the model.
 
-The [primary model comparison](results/model_comparison.csv) and [paired bootstrap](results/paired_bootstrap.csv) use the final clean-metadata runs. [Earlier runs and leakage checks](results/RESULTS.md) are also available.
+## What we found
 
-## Status
+**The original speaker counts gave away part of the answer.** They included the label of the claim being scored. With those counts, logistic regression appeared to improve from **0.253 to 0.438** macro-F1. When we rebuilt the counts using only training labels, its score returned to **0.252**.
 
-| Milestone | Status |
-|---|---|
-| 3.1 Data prep and analysis | Done. Shared loader, metadata line, scoring code and speaker-disjoint split files are in (Nov 25) |
-| 3.2 TF-IDF + LR baseline | Done. Final runs (`baseline_lr.py`, Nov 27): 8 runs + 10 ablations on both splits in `results/runs.csv`, ablation table in `results/ablation_lr.csv` |
-| 3.3 Transformers, text only | Done: BERT/RoBERTa base and large, LR grid for base models. RoBERTa-large 6-way rerun (Nov 28) on both splits, seeds 412-414 |
-| 3.4 Metadata in transformers | Done for all four models (raw and corrected credit), RoBERTa-base field ablation and disjoint split. Clean-history runs (the final metadata condition) for RoBERTa-base and RoBERTa-large on both splits, seeds 412-414. Corrected-credit numbers on the official split are leaky (see findings) |
-| 3.5 Intermediate report | Written for Nov 1 (Section 4 text in `report/`) |
-| 3.6 LLM zero/few-shot | All eight settings complete for each of Qwen3 1.7B and Granite 4.0 Micro |
-| 3.7 Bias and generalization | Speaker-disjoint split saved in `data/splits/`. Party bias (`bias.py`, Nov 28) done for LR, RoBERTa-base and RoBERTa-large on both splits: `results/bias.csv`, `report/figures/bias.pdf`; LR per-party errors are done |
-| 3.8 Seeds, CIs, figures | Matched RoBERTa seeds 412–414, paired bootstrap on both splits, final comparison tables, and diagnostic figures are ready |
+| Model and input | Original test split | Unseen speakers |
+| --- | ---: | ---: |
+| Logistic regression · text | 0.253 | 0.231 |
+| Logistic regression · text and clean metadata | 0.252 | 0.224 |
+| RoBERTa-base · text | 0.287 | 0.281 |
+| RoBERTa-base · text and clean metadata | 0.291 | 0.265 |
+| RoBERTa-large · text | 0.282 | 0.287 |
+| RoBERTa-large · text and clean metadata | 0.295 | 0.270 |
 
-## Key findings so far
+Scores are six-class macro-F1, which weights all six labels equally. RoBERTa scores average three training seeds. On unseen speakers, all three models scored lower with metadata. Our [paired bootstrap analysis](results/paired_bootstrap.csv) compared the effect of adding metadata with the effect of increasing model size across 1,000 resamples per split.
+
+[Model comparisons](results/model_comparison.csv) · [All runs, including raw counts](results/runs.csv) · [Confusion matrices](report/figures/confusion_matrices.png) · [Prompting experiments](results/chat_subset/comparison.csv)
+
+## Team contributions
+
+- **Noah** ran the zero-shot and few-shot experiments with Qwen3 and Granite, compared Claude and GPT on the same sample of claims, and prepared the combined results, paired bootstrap analysis and diagnostic figures.
+- **Om** built the data pipeline, corrected the label leakage, trained the logistic regression baseline, analyzed errors by party and ran the RoBERTa-large reruns.
+- **Yusif** trained RoBERTa-base, produced the clean metadata runs and set up the RoBERTa-large reruns.
+
+## Reproduce the analysis
+
+The [saved results](results/) can be inspected directly. To rerun the experiments, follow the [dataset setup](data/README.md), then run these commands in a Python virtual environment from the repository root.
+
+```sh
+python -m pip install -r requirements.txt
+python -m pytest tests
+python src/score_chat_subset.py
+```
+
+The last command recomputes the exploratory chat comparison from saved predictions. The full transformer runs require substantially more compute.
+
+<details>
+<summary><strong>Leakage checks, model comparisons and error analysis</strong></summary>
 
 These findings use six-class test macro-F1 and seed 412 unless a mean over seeds is given.
 
@@ -49,11 +70,10 @@ Claude Sonnet 5.5 and GPT-6.2 Sol were run at Medium effort through their chat i
 
 Recompute these scores with `python src/score_chat_subset.py` from the repository root.
 
-## Contributions
+</details>
 
-- Om Patel built the data pipeline, leakage fix, logistic regression baseline, and party-bias analysis. He ran the successful RoBERTa-large reruns and supplied the dataset and bias write-up.
-- Yusif Shawish trained the RoBERTa-base models, produced the clean-metadata runs, and set up the RoBERTa-large reruns.
-- Noah Pyrzanowski ran the Qwen3 and Granite prompting experiments and the exploratory Claude and GPT chat evaluation. He prepared the combined tables, paired bootstrap, and diagnostic figures.
+<details>
+<summary><strong>Repository layout and full experiment commands</strong></summary>
 
 ## Layout
 - `data/raw/` LIAR TSVs go here (not committed, see `data/README.md` for source and MD5s)
@@ -84,7 +104,10 @@ Recompute these scores with `python src/score_chat_subset.py` from the repositor
 Run names read `<model>_<meta>[-<dropped field>][_rawcredit|_cleancredit]_<split>_<task>_lr<lr>_s<seed>`.
 
 ## Run
-```
+
+For the prompting commands, set `MODEL_ID`, `LLM_BASE_URL` and `LLM_API_KEY` in your environment first.
+
+```sh
 pip install -r requirements.txt
 cd src
 python data.py                      # label counts per file: checks the data loads
@@ -95,13 +118,10 @@ python run_grid.py                  # GPU; or one run: python finetune_transform
 python export_transformers.py        # after new transformer runs
 python leak_check.py
 python summarize_results.py
-python export_transformers.py        # after new transformer runs
-python leak_check.py
-python summarize_results.py
 python bias.py                      # after new prediction files land
 python report_numbers.py            # then recompile report/om_sections.tex
-LLM_BASE_URL=... LLM_API_KEY=... python llm_prompting.py --model <name> --grid --smoke
-LLM_BASE_URL=... LLM_API_KEY=... python llm_prompting.py --model <name> --grid
+python llm_prompting.py --model "$MODEL_ID" --grid --smoke
+python llm_prompting.py --model "$MODEL_ID" --grid
 python prepare_results.py
 ```
 
@@ -111,8 +131,10 @@ Local runs used Ollama `qwen3:1.7b` (8f68893c685c) and `granite4:micro` (89962fc
 
 Transformer setup: 4 epochs, effective batch 32 (large: 16), max length 160, 10% warmup, weight decay 0.01, best epoch by validation macro-F1. Seed 412 for the LR grid, leak demo and ablations; seeds 412–414 for the main RoBERTa text and clean-history comparisons. Base models use fp16, large models bf16 (only on GPUs with native bf16). Base model LR picked from {1e-5, 2e-5, 3e-5} on validation; large models use 1e-5. The grid ran on an RTX 4060 laptop GPU (8 GB) on Nov 1-2, 2026, about 4 min per base run and 15 min per large run. RoBERTa-base seeds 413/414 and the seed-412 reruns of its metadata, ablation and disjoint runs (Nov 25) used micro-batch 16 with 2 accumulation steps, so the same effective batch of 32; so did the RoBERTa-base clean-history runs (Nov 28). The RoBERTa-large text-only and clean-history runs (Nov 28, seeds 412-414) used micro-batch 8 with 2 accumulation steps (effective 16) in bf16. The old seed-412 files, including the collapsed fp16 RoBERTa-large text-only run, are kept in `results/transformers/om_setup/`.
 
-Metadata is serialized as text before the statement. The shared line (`src/metadata.py`, `--meta-format v2`), used from now on:
+Metadata is serialized as text before the statement. The shared line (`src/metadata.py`, `--meta-format v2`), is available for further experiments.
 `party: democrat | job: state delegate | state: virginia | context: a floor speech. | history: barely-true 0, false 0, half-true 0, mostly-true 1, pants-fire 0 || statement: <statement>`
 
 All transformer runs, including the clean-history runs, used the older line (`--meta-format v1`, still the default so reruns match):
 `speaker: scott surovell | party: democrat | job: State delegate | state: Virginia | context: a floor speech. | subject: energy, history, job-accomplishments | history: pants-fire 0, false 0, barely-true 0, half-true 0, mostly-true 1 || <statement>`
+
+</details>
